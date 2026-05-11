@@ -5,10 +5,14 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 # 初始化控制器，同时开启 RGB 和 Depth
+IMAGE_WIDTH = 1920
+IMAGE_HEIGHT = 1080
+FOV = 60  # 水平视场角（度），AI2-THOR 默认值
+
 controller = Controller(
-    scene="FloorPlan10",
-    width=1920,
-    height=1080,
+    scene="FloorPlan201",
+    width=IMAGE_WIDTH,
+    height=IMAGE_HEIGHT,
     snapToGrid=False,  # 关闭网格对齐，允许自由移动
     renderRGBImage=True,      # 开启 RGB 图
     renderDepthImage=True,      # 开启深度图
@@ -18,14 +22,14 @@ controller = Controller(
 )
 
 
-reachable = controller.step(action="GetReachablePositions")
-positions = reachable.metadata["actionReturn"]
-print(positions)
+# reachable = controller.step(action="GetReachablePositions")
+# positions = reachable.metadata["actionReturn"]
+# print(positions)
 
 # event = controller.step(action="MoveAhead")
 event = controller.step(action="Teleport",
-                        position={"x": 0.25, "y": 0.9009992480278015, "z": -0.75},
-                        rotation={"x": 0, "y": 90.0, "z": 0},
+                        position={"x": -2.3737540245056152, "y": 0.9009992480278015, "z": 2.4311859607696533},
+                        rotation={"x": 0, "y": 180.0, "z": 0},
                         horizon=45
                         )
 
@@ -47,6 +51,33 @@ os.makedirs(save_dir, exist_ok=True)
 plt.imsave(os.path.join(save_dir, 'rgb.png'), rgb)
 plt.imsave(os.path.join(save_dir, 'depth.png'), depth.squeeze(), cmap='gray')
 np.save(os.path.join(save_dir, 'depth_raw.npy'), depth)
+
+# 从 FOV 和分辨率计算相机内参矩阵（针孔模型，无畸变）
+fx = IMAGE_WIDTH / (2 * np.tan(np.radians(FOV) / 2))
+fy = fx  # 正方形像素
+cx = IMAGE_WIDTH / 2.0
+cy = IMAGE_HEIGHT / 2.0
+
+camera_intrinsics = {
+    "image_width": IMAGE_WIDTH,
+    "image_height": IMAGE_HEIGHT,
+    "fov_deg": FOV,
+    "fx": fx,
+    "fy": fy,
+    "cx": cx,
+    "cy": cy,
+    "camera_matrix": np.array([
+        [fx,  0, cx],
+        [ 0, fy, cy],
+        [ 0,  0,  1]
+    ]),
+    "distortion_coefficients": np.zeros(5)  # AI2-THOR 无畸变
+}
+
+np.save(os.path.join(save_dir, 'camera_intrinsics.npy'), camera_intrinsics)
+print(f"相机内参矩阵 K:\n{camera_intrinsics['camera_matrix']}")
+print(f"焦距: fx={fx:.2f}, fy={fy:.2f}")
+print(f"主点: cx={cx:.2f}, cy={cy:.2f}")
 
 print(f"已保存到: {save_dir}")
 
